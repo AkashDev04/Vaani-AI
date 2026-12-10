@@ -1,0 +1,16 @@
+# Architecture (finalized in phase 0, updated each phase)
+
+```
+React (Vite) --/api--> Express API --> MongoDB (users, conversations, segments, notes, tasks, decisions, jobs)
+                           |                     ^
+                           | audio (local disk / R2 later)
+                           v                     |
+                      Python AI worker  --polls jobs collection (phase 2+), runs on the user's GPU laptop
+```
+- **Queue:** MongoDB `jobs` collection, no Redis. A unique partial index allows one active job per conversation+type. Workers claim jobs atomically; attempts/maxAttempts give retries.
+- **Auth:** 15-minute JWT access token (kept in memory in the browser) + 7-day refresh token in an httpOnly cookie scoped to `/api/auth`. Passwords hashed with bcryptjs (pure JS, no native build on Windows).
+- **Isolation:** every query filters by `userId`; `audioKey` is never returned to clients.
+- **Evidence rule:** `evidenceSegmentIds` is required and non-empty on tasks, decisions, notes, takeaways, topics, questions, follow-ups and quotes.
+- **Deletion:** `services/deletion.ts` removes audio first (abort and keep records if that fails, so retry is possible), then every derived collection listed in `DERIVED`, then the conversation. New derived collections must be added there.
+- **Stale notes:** `markNotesStale()` flags a conversation after transcript/speaker corrections.
+- **Deviations from the approved plan:** no `packages/shared` yet (types are small; revisit if duplication grows); FastAPI worker is health-only until phase 2.
