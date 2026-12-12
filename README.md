@@ -2,7 +2,7 @@
 
 Multilingual (Marathi, Hindi, Kannada, English) conversation intelligence: speaker-wise transcripts, notes, decisions and tasks, each linked to transcript evidence.
 
-**Status: Phase 1 of 6 (foundation).** See `PROJECT_STATUS.md`.
+**Status: Phase 2 of 6 (recording and speech recognition).** See `PROJECT_STATUS.md`.
 
 ## Requirements
 Node 22+, Python 3.11+, and MongoDB (Docker, or a free MongoDB Atlas M0 URI).
@@ -20,12 +20,30 @@ Open http://localhost:5173, create an account, explore the dashboard.
 ## Verify
 ```
 npm run typecheck
-npm test                          # 24 API tests (no database needed)
+npm test                          # 33 API tests (no database needed)
 npm run build
 npm run smoke                     # end-to-end check; needs the API + MongoDB running
-cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest
+cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest   # 11 worker tests
 ```
 Everything in Docker instead: `docker compose up --build` (add `--profile ai` for the Python service).
+
+## Transcription worker (phase 2)
+Recording and upload need only the API + web. To actually transcribe, run the worker on the GPU machine:
+```
+cd services/ai-worker
+python -m venv .venv ; .venv\Scripts\activate
+pip install -r requirements.txt -r requirements-asr.txt
+python -m app.worker            # polls MongoDB for jobs; first run downloads the Whisper model
+```
+If CUDA fails to load on Windows, set `WHISPER_DEVICE=cpu` in `.env` to confirm everything else works, then follow the faster-whisper README for the CUDA 12 / cuDNN 9 libraries (not verified here).
+`SMOKE_WAIT_WORKER=1 npm run smoke` also waits for a real transcript.
+
+### Choose the Whisper model first (do this before relying on results)
+Put 5-10 short clips (Marathi, Hindi, Kannada, English, mixed) in `benchmark_clips/`; add `clip.txt` with the true text next to a clip for WER.
+```
+python scripts/benchmark_asr.py --clips ../../benchmark_clips --models small medium large-v3
+```
+Pick the most accurate model that stays under about 3500 MB of GPU memory and runs faster than real time, then set `WHISPER_MODEL`. Try `--multilingual` for code-switched clips.
 
 ## Layout
 `apps/api` Express + TypeScript | `apps/web` React + TypeScript + Tailwind | `services/ai-worker` Python FastAPI | `docker/` | `docs/`

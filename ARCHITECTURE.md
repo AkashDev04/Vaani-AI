@@ -14,3 +14,8 @@ React (Vite) --/api--> Express API --> MongoDB (users, conversations, segments, 
 - **Deletion:** `services/deletion.ts` removes audio first (abort and keep records if that fails, so retry is possible), then every derived collection listed in `DERIVED`, then the conversation. New derived collections must be added there.
 - **Stale notes:** `markNotesStale()` flags a conversation after transcript/speaker corrections.
 - **Deviations from the approved plan:** no `packages/shared` yet (types are small; revisit if duplication grows); FastAPI worker is health-only until phase 2.
+
+## Phase 2 additions
+- Upload path: browser -> `POST /conversations/:id/audio` -> temp file -> validation -> `StorageProvider.putFile` -> job row (unique active job) -> conversation `queued`.
+- Worker: `claim_next` -> `pipeline.process` (loads audio via `safe_join`, runs `Transcriber`, replaces segments, sets `ready`) -> `mark_succeeded` / `mark_failed` (retry or fail). The `Transcriber` protocol keeps the model swappable (Faster-Whisper now, other providers after benchmarking).
+- Status contract for the UI: `GET /conversations/:id/status` returns conversation status plus the latest job (attempts, progress, short error).
