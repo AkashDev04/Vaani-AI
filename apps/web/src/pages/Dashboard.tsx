@@ -48,7 +48,7 @@ export default function Dashboard() {
               {data.recentConversations.map((c) => (
                 <li key={c.id} className="space-y-2 px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
-                    <p className="truncate font-medium">{c.title}</p>
+                    <Link to={`/conversations/${c.id}`} className="truncate font-medium hover:text-accent">{c.title}</Link>
                     <p className="shrink-0 text-xs text-muted">{c.status} · {formatDuration(c.durationSec)}</p>
                   </div>
                   <TurnStrip speakers={c.speakers} />

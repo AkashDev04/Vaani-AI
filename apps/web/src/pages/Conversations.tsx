@@ -46,7 +46,7 @@ export default function Conversations() {
             <li key={c.id} className="space-y-2 px-4 py-3">
               <div className="flex items-baseline justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="truncate font-medium">{c.title}</p>
+                  <Link to={`/conversations/${c.id}`} className="block truncate font-medium hover:text-accent">{c.title}</Link>
                   <p className="text-xs text-muted">{new Date(c.date).toLocaleDateString()} · {c.category} · {c.status} · {formatDuration(c.durationSec)}</p>
                 </div>
                 {confirming === c.id ? (
