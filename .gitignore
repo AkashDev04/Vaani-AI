@@ -1,7 +1,7 @@
 node_modules/
 dist/
 .env
-storage/
+/storage/
 .venv/
 __pycache__/
 .pytest_cache/
