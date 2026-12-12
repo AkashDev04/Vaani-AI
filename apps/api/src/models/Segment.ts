@@ -13,5 +13,11 @@ const segmentSchema = new Schema({
   confidence: { type: Number },
 });
 segmentSchema.index({ conversationId: 1, idx: 1 }, { unique: true });
-segmentSchema.index({ userId: 1, text: 'text', editedText: 'text' });
+segmentSchema.index(
+  { userId: 1, text: 'text', editedText: 'text' },
+  {
+    default_language: 'none',
+    language_override: 'searchLanguage'
+  }
+);
 export const Segment = model('Segment', segmentSchema);

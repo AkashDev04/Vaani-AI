@@ -1,2 +1,5 @@
-# Phase 1 changes
-All files are new (initial release): root config, `apps/api/**`, `apps/web/**`, `services/ai-worker/**`, `docker/**`, `docker-compose.yml`, `.github/workflows/ci.yml`, `scripts/smoke.mjs`, docs. Nothing modified or removed. No migrations.
+# Phase 2 changes
+**Added:** `apps/api/src/utils/audio.ts`, `apps/api/tests/{audio,upload}.test.ts`, `apps/web/src/pages/{NewRecording,ConversationDetail}.tsx`, `apps/web/src/components/useRecorder.ts`, `services/ai-worker/app/{asr,jobs,pipeline,worker,metrics}.py`, `services/ai-worker/scripts/benchmark_asr.py`, `services/ai-worker/tests/{conftest,test_worker}.py`, `services/ai-worker/{requirements-asr.txt,pytest.ini}` (pytest.ini existed since phase 1 fix).
+**Modified:** API config (MAX_AUDIO_MB, storage path from repo root), storage (`putFile`), Job model (`params`), error handler (upload errors), conversations routes (audio/status/retry/segments), web api client (FormData), conversations list + dashboard (links), App routes, smoke script, docker-compose (bind-mounted storage), `.env.example`, worker `config.py`/requirements, docs.
+**Removed:** the phase-1 "New recording" placeholder.
+**Breaking/migration:** relative `STORAGE_DIR` now resolves from the repo root (was the API folder). New env vars are optional. No database migration (new `params` field on jobs is optional).

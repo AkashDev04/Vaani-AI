@@ -1,0 +1,2 @@
+# Speech models. Install on the machine with the GPU: pip install -r requirements-asr.txt
+faster-whisper>=1.1

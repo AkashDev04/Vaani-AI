@@ -23,10 +23,10 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     method: init.method ?? 'GET',
     credentials: 'include',
     headers: {
-      ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      ...(init.body !== undefined && !(init.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
-    body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
+    body: init.body === undefined ? undefined : init.body instanceof FormData ? init.body : JSON.stringify(init.body),
   });
   if (res.status === 401 && retry && !path.startsWith('/auth/') && (await refresh())) return api<T>(path, init, false);
   if (res.status === 204) return undefined as T;
@@ -37,8 +37,17 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 
 export interface Speaker { speakerId: string; label: string; customName?: string; speakingSec: number; segmentCount: number }
 export interface ConversationSummary {
-  id: string; title: string; category: string; date: string; durationSec: number; status: string; speakers: Speaker[];
+  id: string; title: string; category: string; date: string; durationSec: number; status: string; speakers: Speaker[]; languages?: string[];
 }
+export interface TranscriptSegment {
+  id: string; idx: number; startSec: number; endSec: number; speakerId?: string; language?: string;
+  text: string; edited: boolean; confidence?: number;
+}
+export interface JobInfo { status: string; attempts: number; maxAttempts: number; progress: number; error?: string }
+export interface StatusResponse { status: string; job: JobInfo | null }
+export const formatClock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+export const LANGUAGE_NAMES: Record<string, string> = { mr: 'Marathi', hi: 'Hindi', en: 'English', kn: 'Kannada' };
+
 export interface Overview {
   totalConversations: number; totalDurationSec: number; processing: number;
   tasks: { pending: number; inProgress: number; completed: number; overdue: number };

@@ -1,6 +1,8 @@
-# Phase 2: audio recording and speech recognition
-
-1. Browser recording (MediaRecorder) + file upload (WAV/MP3/M4A/WebM), size/duration limits, validation, storage via `StorageProvider`.
-2. **Benchmark first:** `services/ai-worker/scripts/benchmark_asr.py` runs Faster-Whisper on the RTX 2050 4 GB across sizes (small/medium/large-v3, int8_float16) on the user's Marathi/Hindi/Kannada/mixed clips, recording WER (if reference text), speed and peak VRAM. Pick the default from results; optionally compare Sarvam AI.
-3. Worker loop: atomic job claim, retries, progress, error states; API status endpoint; transcript view with timestamps and language tags.
-4. Needs from the user: a few short recorded clips with reference text if possible; HF token not needed until phase 3.
+# Phase 3: speaker diarization and playback
+1. pyannote.audio 3.1 in the worker (needs HF_TOKEN + accepting the model terms on Hugging Face); run after transcription, assign speakers to segments by maximum time overlap; GPU memory handled by running stages sequentially.
+2. Speaker-wise transcript, rename speakers, reassign a segment's speaker; each edit calls `markNotesStale`.
+3. Transcript text correction (`editedText`), keeping the original.
+4. Audio playback with click-a-segment-to-play (authenticated audio streaming with Range support).
+5. Speaker analytics from diarized duration (not word counts): speaking time, percentage, segment counts, timeline chart, comparison chart.
+6. Decide on WhisperX only if benchmark results justify it.
+Needs from you: Hugging Face token; the benchmark results (model chosen, any CUDA issues).
