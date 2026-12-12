@@ -12,6 +12,7 @@ const jobSchema = new Schema(
     maxAttempts: { type: Number, default: 3 },
     lockedBy: { type: String },
     lockedAt: { type: Date },
+    params: { type: Schema.Types.Mixed, default: {} }, // e.g. { language: 'mr' | 'auto' }
     progress: { type: Number, default: 0, min: 0, max: 100 },
     error: { type: String },
   },
