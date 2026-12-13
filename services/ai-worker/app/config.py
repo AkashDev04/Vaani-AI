@@ -19,6 +19,7 @@ class Settings:
     whisper_device: str = os.getenv("WHISPER_DEVICE", "auto")  # auto | cuda | cpu
     whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "auto")
     whisper_multilingual: bool = os.getenv("WHISPER_MULTILINGUAL", "0") == "1"
+    diarization_device: str = os.getenv("DIARIZATION_DEVICE", "auto")  # auto | cuda | cpu
     max_duration_min: int = int(os.getenv("MAX_DURATION_MIN", "180"))
     poll_seconds: float = float(os.getenv("POLL_SECONDS", "3"))
     stale_lock_minutes: int = int(os.getenv("STALE_LOCK_MINUTES", "15"))
