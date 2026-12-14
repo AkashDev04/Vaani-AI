@@ -13,7 +13,7 @@ export default function NewRecording() {
   const rec = useRecorder(MAX_REC_MIN * 60);
   const [mode, setMode] = useState<'record' | 'upload'>('record');
   const [file, setFile] = useState<File | null>(null);
-  const [f, setF] = useState({ title: '', category: 'other', language: 'auto', description: '' });
+  const [f, setF] = useState({ title: '', category: 'other', language: 'auto', speakers: '', description: '' });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +47,7 @@ export default function NewRecording() {
       }
       const form = new FormData();
       form.append('language', f.language);
+      if (f.speakers) form.append('expectedSpeakers', f.speakers);
       form.append('audio', audio, audio.name);
       await api(`/conversations/${id}/audio`, { method: 'POST', body: form });
       nav(`/conversations/${id}`);
@@ -103,6 +104,11 @@ export default function NewRecording() {
             <select className={inputCls} value={f.language} onChange={set('language')}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </Field>
         </div>
+        <Field label="Number of speakers (optional)">
+          <select className={inputCls} value={f.speakers} onChange={set('speakers')}>
+            <option value="">Not sure</option>{[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </Field>
         <Field label="Description (optional)"><textarea className={inputCls} rows={2} maxLength={2000} value={f.description} onChange={set('description')} /></Field>
         <p className="text-xs text-muted">If people switch languages mid-conversation, pick "Detect automatically". A single language you know is spoken usually gives better accuracy.</p>
       </section>

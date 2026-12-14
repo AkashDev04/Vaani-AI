@@ -32,6 +32,10 @@ def set_progress(db, job, pct: int) -> None:
     db.jobs.update_one({"_id": job["_id"]}, {"$set": {"progress": pct, "lockedAt": utcnow()}})
 
 
+def set_stage(db, job, stage: str) -> None:
+    db.jobs.update_one({"_id": job["_id"]}, {"$set": {"stage": stage, "lockedAt": utcnow()}})
+
+
 def mark_succeeded(db, job) -> None:
     db.jobs.update_one({"_id": job["_id"]}, {"$set": {"status": "succeeded", "progress": 100, "lockedBy": None}})
 

@@ -1,3 +1,4 @@
+import { createReadStream, type ReadStream } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { config } from '../config';
@@ -9,6 +10,8 @@ export interface StorageProvider {
   /** Overwrite then remove. Missing files are treated as already deleted. */
   secureDelete(key: string): Promise<void>;
   exists(key: string): Promise<boolean>;
+  stat(key: string): Promise<{ size: number } | null>;
+  createReadStream(key: string, range?: { start: number; end: number }): NodeJS.ReadableStream;
 }
 
 export class LocalStorage implements StorageProvider {
@@ -30,6 +33,12 @@ export class LocalStorage implements StorageProvider {
     await fs.mkdir(path.dirname(p), { recursive: true });
     await fs.copyFile(srcPath, p);
     await fs.unlink(srcPath).catch(() => undefined);
+  }
+  async stat(key: string) {
+    try { return { size: (await fs.stat(this.resolve(key))).size }; } catch { return null; }
+  }
+  createReadStream(key: string, range?: { start: number; end: number }): ReadStream {
+    return createReadStream(this.resolve(key), range);
   }
   async exists(key: string) {
     try { await fs.access(this.resolve(key)); return true; } catch { return false; }

@@ -39,10 +39,23 @@ if (process.env.SMOKE_WAIT_WORKER) {
   for (let i = 0; i < 60 && r.body.status !== 'ready' && r.body.status !== 'failed'; i++) { await new Promise((x) => setTimeout(x, 2000)); r = await call('GET', `/conversations/${id}/status`); }
   check('worker finished the transcript', r.body.status === 'ready');
 }
+// phase 3: speakers, analytics, signed audio streaming
+r = await call('GET', `/conversations/${id}/analytics`);
+check('analytics endpoint responds', r.status === 200 && Array.isArray(r.body.speakers));
+r = await call('POST', `/conversations/${id}/speakers`);
+check('add speaker', r.status === 201); const sid = r.body.speaker.speakerId;
+r = await call('PATCH', `/conversations/${id}/speakers/${sid}`, { customName: 'Priya' });
+check('rename speaker', r.status === 200);
+r = await call('POST', `/conversations/${id}/audio-url`);
+check('signed audio link issued', r.status === 200); const audioUrl = base + r.body.url;
+let a = await fetch(audioUrl, { headers: { Range: 'bytes=0-99' } });
+check('audio streams with Range (206)', a.status === 206 && (await a.arrayBuffer()).byteLength === 100);
+check('bad audio token rejected', (await fetch(base + '/api/audio/not-a-token')).status === 401);
 r = await call('DELETE', `/conversations/${id}`);
 check('delete conversation', r.status === 204);
 r = await call('GET', `/conversations/${id}`);
 check('deleted conversation is gone', r.status === 404);
+check('audio link dies with the conversation', (await fetch(audioUrl)).status === 404);
 r = await call('DELETE', '/auth/me', { password });
 check('delete account', r.status === 204);
 r = await call('POST', '/auth/login', { email, password });

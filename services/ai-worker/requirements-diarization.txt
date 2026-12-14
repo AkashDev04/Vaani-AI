@@ -1,0 +1,3 @@
+# Speaker detection. Install AFTER requirements-asr.txt on the GPU machine.
+# On Windows install the CUDA build of PyTorch first (see README), otherwise pyannote runs on CPU.
+pyannote.audio>=3.1

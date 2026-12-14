@@ -19,3 +19,8 @@ React (Vite) --/api--> Express API --> MongoDB (users, conversations, segments, 
 - Upload path: browser -> `POST /conversations/:id/audio` -> temp file -> validation -> `StorageProvider.putFile` -> job row (unique active job) -> conversation `queued`.
 - Worker: `claim_next` -> `pipeline.process` (loads audio via `safe_join`, runs `Transcriber`, replaces segments, sets `ready`) -> `mark_succeeded` / `mark_failed` (retry or fail). The `Transcriber` protocol keeps the model swappable (Faster-Whisper now, other providers after benchmarking).
 - Status contract for the UI: `GET /conversations/:id/status` returns conversation status plus the latest job (attempts, progress, short error).
+
+## Phase 3 additions
+- Worker pipeline: transcribe (with word timestamps when diarizing) -> pyannote on in-memory 16 kHz audio (PyAV decode, so mp3/m4a/webm work) -> `split_by_speaker` -> segments + `speaker_roster` -> conversation (`diarizationStatus`). OOM on GPU falls back to CPU for diarization.
+- Playback: `POST /conversations/:id/audio-url` -> `/api/audio/:token` (no auth header needed by <audio>; token bound to user + conversation, 15 min).
+- Corrections: segment PATCH stores `editedText` (original kept) and/or `speakerId`; speaker PATCH sets `customName`; both call `markNotesStale`.

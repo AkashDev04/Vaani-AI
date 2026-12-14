@@ -35,7 +35,7 @@ export async function deleteAccount(userId: string, store: StorageProvider = def
   await User.deleteOne({ _id: userId });
 }
 
-/** Call after transcript or speaker edits so the UI can offer "Regenerate notes". */
+/** Call after transcript or speaker edits. Only flags conversations that already have AI notes. */
 export async function markNotesStale(userId: string, conversationId: string) {
-  await Conversation.updateOne({ _id: conversationId, userId }, { $set: { notesStale: true } });
+  await Conversation.updateOne({ _id: conversationId, userId, notesGeneratedAt: { $exists: true } }, { $set: { notesStale: true } });
 }

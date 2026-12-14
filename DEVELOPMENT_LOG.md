@@ -14,3 +14,11 @@
 - Bug caught by tests: Python `\w` splits Devanagari words at vowel signs, which would have inflated WER; normalisation now strips punctuation by Unicode category.
 - Docker compose bind-mounts ./storage so a native GPU worker and the containerised API share audio.
 - Whisper default left at `small` (provisional) per the benchmark-first requirement.
+
+## Phase 3 (speakers, playback, analytics)
+- Analytics are computed on the fly from segment spans, not stored pyannote turns, so user corrections stay the single source of truth. Conversation.speakers totals are re-synced after each reassignment (dashboard strips).
+- Splitting segments at speaker changes uses word timestamps with flicker smoothing (runs under 2 words are absorbed). Words are used for splitting only and not stored.
+- Diarization failure is non-fatal by design; `reprocess` re-runs everything but is refused after corrections to avoid overwriting them.
+- Audio playback: signed 15-minute link in the URL (HMAC secret derived from the access secret, so tokens are not interchangeable), Range support, token redacted from logs, link dies with the conversation (tested). The UI refreshes an expired link and resumes at the same position.
+- `markNotesStale` now only flags conversations that already have notes.
+- Test-caught mistakes: fake transcript words did not cover the text (so split text was shortened); one wrong assertion. Real splitting always joins the words Whisper produced.

@@ -13,6 +13,7 @@ const jobSchema = new Schema(
     lockedBy: { type: String },
     lockedAt: { type: Date },
     params: { type: Schema.Types.Mixed, default: {} }, // e.g. { language: 'mr' | 'auto' }
+    stage: { type: String }, // 'transcribing' | 'diarizing' (shown in the UI)
     progress: { type: Number, default: 0, min: 0, max: 100 },
     error: { type: String },
   },

@@ -5,6 +5,7 @@ import time
 from pymongo import MongoClient
 
 from .asr import PermanentError, Transcriber
+from .diarize import Diarizer
 from .config import settings
 from .jobs import claim_next, mark_failed
 from .pipeline import process
@@ -12,13 +13,13 @@ from .pipeline import process
 log = logging.getLogger("vaani.worker")
 
 
-def run_once(db, transcriber: Transcriber) -> bool:
+def run_once(db, transcriber: Transcriber, diarizer: Diarizer | None = None) -> bool:
     job = claim_next(db, settings.worker_id, settings.stale_lock_minutes)
     if job is None:
         return False
     log.info("job %s started (attempt %s)", job["_id"], job["attempts"])
     try:
-        process(db, job, transcriber, settings.storage_dir, settings.max_duration_min * 60)
+        process(db, job, transcriber, settings.storage_dir, settings.max_duration_min * 60, diarizer)
         log.info("job %s done", job["_id"])
     except PermanentError as e:
         log.warning("job %s failed permanently: %s", job["_id"], e)
@@ -37,10 +38,21 @@ def main() -> None:
     log.info("loading model %s (device=%s)", settings.whisper_model, settings.whisper_device)
     transcriber = FasterWhisperTranscriber(settings.whisper_model, settings.whisper_device,
                                            settings.whisper_compute_type, settings.whisper_multilingual)
+    diarizer = None
+    if settings.hf_token:
+        try:
+            from .diarize import PyannoteDiarizer
+
+            diarizer = PyannoteDiarizer(settings.hf_token, settings.diarization_device)
+            log.info("speaker detection on (%s)", diarizer.device)
+        except Exception as e:  # noqa: BLE001 - transcription still works without it
+            log.warning("speaker detection unavailable: %s", e)
+    else:
+        log.warning("HF_TOKEN not set: transcripts will have no speaker labels")
     log.info("ready on %s/%s; polling every %ss", transcriber.device, transcriber.compute_type, settings.poll_seconds)
     try:
         while True:
-            if not run_once(db, transcriber):
+            if not run_once(db, transcriber, diarizer):
                 time.sleep(settings.poll_seconds)
     except KeyboardInterrupt:
         log.info("stopped")
