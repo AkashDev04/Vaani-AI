@@ -2,7 +2,7 @@
 
 Multilingual (Marathi, Hindi, Kannada, English) conversation intelligence: speaker-wise transcripts, notes, decisions and tasks, each linked to transcript evidence.
 
-**Status: Phase 2 of 6 (recording and speech recognition).** See `PROJECT_STATUS.md`.
+**Status: Phase 3 of 6 (speakers, corrections, playback, analytics).** See `PROJECT_STATUS.md`.
 
 ## Requirements
 Node 22+, Python 3.11+, and MongoDB (Docker, or a free MongoDB Atlas M0 URI).
@@ -20,10 +20,10 @@ Open http://localhost:5173, create an account, explore the dashboard.
 ## Verify
 ```
 npm run typecheck
-npm test                          # 33 API tests (no database needed)
+npm test                          # 51 API tests (no database needed)
 npm run build
 npm run smoke                     # end-to-end check; needs the API + MongoDB running
-cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest   # 11 worker tests
+cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest   # 21 worker tests
 ```
 Everything in Docker instead: `docker compose up --build` (add `--profile ai` for the Python service).
 
@@ -37,6 +37,17 @@ python -m app.worker            # polls MongoDB for jobs; first run downloads th
 ```
 If CUDA fails to load on Windows, set `WHISPER_DEVICE=cpu` in `.env` to confirm everything else works, then follow the faster-whisper README for the CUDA 12 / cuDNN 9 libraries (not verified here).
 `SMOKE_WAIT_WORKER=1 npm run smoke` also waits for a real transcript.
+
+### Speaker detection (phase 3, optional but recommended)
+1. Create a free Hugging Face account and a read token; put it in `.env` as `HF_TOKEN`.
+2. While signed in, open the model pages for `pyannote/speaker-diarization-3.1` and `pyannote/segmentation-3.0` and accept the terms (pyannote may have newer pipelines; follow its README if these have moved).
+3. In the worker venv, install the CUDA build of PyTorch first, then pyannote (check pytorch.org for the right CUDA tag; `cu121` shown):
+```
+pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121
+pip install -r requirements-diarization.txt
+```
+4. Restart `python -m app.worker`. The log says "speaker detection on" or why it is off. Without `HF_TOKEN` transcripts still work, just without speaker labels (the UI offers "Run again" after you add it).
+If the 4 GB GPU runs out of memory with Whisper loaded, set `DIARIZATION_DEVICE=cpu` (slower, safer). Running torch and CTranslate2 together on Windows can hit CUDA library clashes; this is not verified here.
 
 ### Choose the Whisper model first (do this before relying on results)
 Put 5-10 short clips (Marathi, Hindi, Kannada, English, mixed) in `benchmark_clips/`; add `clip.txt` with the true text next to a clip for WER.

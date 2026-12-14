@@ -1,25 +1,25 @@
 # Project status
 
-**Current: Phase 2 complete (recording, upload, transcription).** Next: Phase 3 (speakers).
+**Current: Phase 3 complete (speakers, corrections, playback, analytics).** Next: Phase 4 (AI notes).
 
-## Done (phase 1 + 2)
-- Phase 1: auth, conversation CRUD, dashboard, models with evidence rules, permanent deletion, Docker, CI, docs.
-- Phase 2:
-  - Browser recording (MediaRecorder, timer, preview, 120 min cap) and file upload (WAV/MP3/M4A/WebM/OGG/FLAC, 200 MB cap) with consent checkbox, metadata and language hint.
-  - API: `POST /conversations/:id/audio` (ownership checked before the body is accepted, extension + magic-byte validation, size limit, rate limit, one active job per conversation), `GET /status`, `POST /retry`, `GET /segments`.
-  - Python worker: atomic job claim, retries up to maxAttempts, stale-lock recovery, permanent-failure handling (missing audio, too long), idempotent segment writes, progress updates, Faster-Whisper integration.
-  - Web: transcript view with timestamps and language tags, live status polling, retry button.
-  - `scripts/benchmark_asr.py`: model-size benchmark (speed, peak GPU memory, WER/CER).
+## Done
+- Phase 1: auth, conversation CRUD, dashboard, models with evidence rules, permanent deletion, Docker, CI.
+- Phase 2: browser recording and upload, validation, job queue, Faster-Whisper worker, transcript view, ASR benchmark script.
+- Phase 3:
+  - Worker: pyannote diarization after transcription; segments are split where the speaker changes (using word timestamps); speaker roster and times saved. Diarization failure or missing HF token never loses the transcript (`diarizationStatus`: done / skipped / failed, with reason).
+  - API: rename speakers, add speaker, reassign a segment's speaker, edit segment text (original preserved, restore supported), `GET /analytics`, signed expiring audio links with HTTP Range streaming, `POST /reprocess` (only before corrections), optional expected speaker count.
+  - Web: audio player with click-a-line-to-play and live highlight, speaker colours, rename/reassign/edit UI, speaker analytics tab (duration, percentage, segments, turns, silence, speaker changes, timeline chart, comparison bars), Analytics overview page.
+  - Edits flag AI notes as stale (`notesStale`) once notes exist; the regenerate button arrives with phase 4.
 
 ## Verified in the build environment
-API typecheck + 33 tests, web typecheck + build, 11 worker tests (job queue and pipeline against an in-memory Mongo, fake transcriber), benchmark script compiles and its helpers run.
+API typecheck + 51 tests, web typecheck + build, 21 worker tests (queue, pipeline, speaker splitting/assignment against fakes), worker code compiles.
 
 ## NOT verified (needs your machine)
-Faster-Whisper itself (models can't be downloaded here), CUDA on the RTX 2050, the benchmark results, a real Marathi/Hindi/Kannada transcript, live MongoDB, browser microphone recording, Docker compose.
+pyannote itself (HF models cannot be downloaded here), GPU memory with Whisper + pyannote together, real diarization accuracy on Marathi/Hindi/Kannada, word-timestamp quality for Indic languages, live MongoDB, `npm run smoke`, browser audio playback and the UI visuals, Docker.
 
 ## Known limitations
-- Default `WHISPER_MODEL=small` is provisional until you run the benchmark.
-- Language is detected once per file (or per 30 s window with `WHISPER_MULTILINGUAL=1`, experimental), so each segment is tagged with the file-level language. Code-switched speech may be transcribed imperfectly.
-- Speakers, playback sync, transcript editing, AI notes: phases 3-4.
-- Recording is held in browser memory until upload; very long recordings use a lot of RAM. Upload has no progress bar and does not resume after a network failure (you can retry).
-- The refresh token cannot be revoked server-side; local-disk overwrite on delete is best-effort.
+- Speaking time comes from segment time spans with corrections applied (not raw pyannote turns), so it updates when you reassign a speaker. Overlapping speech is not modelled.
+- Speaker splitting depends on Whisper word timestamps; if they are poor for a language, speaker boundaries inside a long segment will be rough. Corrections are the fix.
+- Speaker ids are per conversation: no cross-conversation voice identity.
+- Audio links are same-origin only for now (cross-origin hosting is handled in phase 6).
+- Phase 2 limits still apply (provisional Whisper model, per-file language detection, no resumable upload).
