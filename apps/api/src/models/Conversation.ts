@@ -27,6 +27,8 @@ const conversationSchema = new Schema(
     status: { type: String, enum: STATUSES, default: 'draft' },
     speakers: [speakerSchema],
     // Set when transcript/speaker edits make AI notes out of date; user can regenerate.
+    diarizationStatus: { type: String, enum: ['pending', 'done', 'skipped', 'failed'], default: 'pending' },
+    diarizationError: { type: String },
     notesStale: { type: Boolean, default: false },
     notesGeneratedAt: { type: Date },
   },
