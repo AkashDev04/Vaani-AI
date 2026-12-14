@@ -37,14 +37,21 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 
 export interface Speaker { speakerId: string; label: string; customName?: string; speakingSec: number; segmentCount: number }
 export interface ConversationSummary {
-  id: string; title: string; category: string; date: string; durationSec: number; status: string; speakers: Speaker[]; languages?: string[];
+  id: string; title: string; category: string; date: string; durationSec: number; status: string; speakers: Speaker[]; languages?: string[]; diarizationStatus?: 'pending' | 'done' | 'skipped' | 'failed'; diarizationError?: string;
 }
 export interface TranscriptSegment {
   id: string; idx: number; startSec: number; endSec: number; speakerId?: string; language?: string;
-  text: string; edited: boolean; confidence?: number;
+  text: string; originalText?: string; edited: boolean; confidence?: number;
 }
-export interface JobInfo { status: string; attempts: number; maxAttempts: number; progress: number; error?: string }
+export interface JobInfo { status: string; attempts: number; maxAttempts: number; progress: number; stage?: string; error?: string }
 export interface StatusResponse { status: string; job: JobInfo | null }
+export interface AnalyticsSpeaker { speakerId: string; label: string; customName?: string; speakingSec: number; percentage: number; segmentCount: number; turnCount: number }
+export interface Analytics {
+  durationSec: number; speakers: AnalyticsSpeaker[]; totalSpeechSec: number; unassignedSec: number; silenceSec: number;
+  speakerChanges: number; timeline: { s: number; e: number; sp: string | null }[];
+}
+export const speakerName = (s: { label: string; customName?: string }) => s.customName || s.label;
+export const speakerColor = (i: number) => `var(--s${(i % 5) + 1})`;
 export const formatClock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
 export const LANGUAGE_NAMES: Record<string, string> = { mr: 'Marathi', hi: 'Hindi', en: 'English', kn: 'Kannada' };
 

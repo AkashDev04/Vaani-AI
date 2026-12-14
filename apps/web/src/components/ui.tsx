@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import type { Speaker } from '../lib/api';
+import { speakerColor, type Speaker } from '../lib/api';
 
 export function Button({ variant = 'primary', className = '', ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'danger' }) {
   const styles = {
@@ -34,7 +34,7 @@ export function TurnStrip({ speakers }: { speakers: Speaker[] }) {
     <div className="flex h-1.5 gap-px overflow-hidden rounded-full" role="img"
       aria-label={speakers.map((s) => `${s.customName ?? s.label} ${Math.round((s.speakingSec / total) * 100)}%`).join(', ')}>
       {speakers.map((s, i) => (
-        <div key={s.speakerId} style={{ width: `${(s.speakingSec / total) * 100}%`, background: `var(--s${(i % 5) + 1})` }} />
+        <div key={s.speakerId} style={{ width: `${(s.speakingSec / total) * 100}%`, background: speakerColor(i) }} />
       ))}
     </div>
   );

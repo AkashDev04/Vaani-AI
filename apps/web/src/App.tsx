@@ -5,6 +5,7 @@ import AuthPage from './pages/AuthPage';
 import Conversations from './pages/Conversations';
 import Dashboard from './pages/Dashboard';
 import Settings from './pages/Settings';
+import AnalyticsOverview from './pages/AnalyticsOverview';
 import ConversationDetail from './pages/ConversationDetail';
 import NewRecording from './pages/NewRecording';
 import { Planned } from './pages/Static';
@@ -27,7 +28,7 @@ export default function App() {
         <Route path="conversations/:id" element={<ConversationDetail />} />
         <Route path="tasks" element={<Planned title="Tasks" phase={5}>Edit, assign and complete tasks, and see pending work across every conversation.</Planned>} />
         <Route path="decisions" element={<Planned title="Decisions" phase={4}>Every decision links to the exact transcript lines that support it.</Planned>} />
-        <Route path="analytics" element={<Planned title="Analytics" phase={3}>Speaking time, percentages and a turn-by-turn timeline for each conversation.</Planned>} />
+        <Route path="analytics" element={<AnalyticsOverview />} />
         <Route path="search" element={<Planned title="Search" phase={5}>Search transcripts, decisions and tasks across all conversations.</Planned>} />
         <Route path="settings" element={<Settings />} />
       </Route>
