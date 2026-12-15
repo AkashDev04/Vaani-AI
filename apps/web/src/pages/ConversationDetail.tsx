@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   api, formatClock, formatDuration, LANGUAGE_NAMES, speakerColor, speakerName,
-  type Analytics, type ConversationSummary, type StatusResponse, type TranscriptSegment,
+  type Analytics, type ConversationSummary, type NotesResponse, type StatusResponse, type TranscriptSegment,
 } from '../lib/api';
+import NotesView from '../components/NotesView';
 import SpeakerAnalytics from '../components/SpeakerAnalytics';
 import { Button, EmptyState, ErrorText, inputCls } from '../components/ui';
 
@@ -15,7 +16,12 @@ export default function ConversationDetail() {
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [segments, setSegments] = useState<TranscriptSegment[] | null>(null);
   const [analytics, setAnalytics] = useState<Analytics | null>(null);
-  const [tab, setTab] = useState<'transcript' | 'analytics'>('transcript');
+  const [tab, setTab] = useState<'notes' | 'transcript' | 'analytics'>('transcript');
+  const [notes, setNotes] = useState<NotesResponse | null>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [params] = useSearchParams();
+  const target = params.get('segment');
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -28,6 +34,7 @@ export default function ConversationDetail() {
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Something went wrong');
   const loadConvo = useCallback(async () => setConvo((await api<{ conversation: ConversationSummary }>(`/conversations/${id}`)).conversation), [id]);
   const loadAnalytics = useCallback(async () => setAnalytics(await api<Analytics>(`/conversations/${id}/analytics`)), [id]);
+  const loadNotes = useCallback(async () => setNotes(await api<NotesResponse>(`/conversations/${id}/notes`)), [id]);
   const loadAudio = useCallback(async () => setAudioUrl((await api<{ url: string }>(`/conversations/${id}/audio-url`, { method: 'POST' })).url), [id]);
 
   const refresh = useCallback(async () => {
@@ -38,19 +45,40 @@ export default function ConversationDetail() {
       ]);
       setConvo(c.conversation); setStatus(s); setError(null);
       if (s.status === 'ready') {
-        const [seg] = await Promise.all([api<{ items: TranscriptSegment[] }>(`/conversations/${id}/segments`), loadAnalytics()]);
+        const [seg] = await Promise.all([api<{ items: TranscriptSegment[] }>(`/conversations/${id}/segments`), loadAnalytics(), loadNotes()]);
         setSegments(seg.items);
       }
     } catch (e) { fail(e); }
-  }, [id, loadAnalytics]);
+  }, [id, loadAnalytics, loadNotes]);
 
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
-    if (!status || !ACTIVE.includes(status.status)) return;
+    const notesActive = status?.notes?.status === 'queued' || status?.notes?.status === 'processing';
+    if (!status || !(ACTIVE.includes(status.status) || notesActive)) return;
     const t = setInterval(refresh, 3000);
     return () => clearInterval(t);
   }, [status, refresh]);
   useEffect(() => { if (status?.status === 'ready' && !audioUrl) loadAudio().catch(fail); }, [status?.status, audioUrl, loadAudio]);
+
+  useEffect(() => {
+    if (!target || !segments) return;
+    setTab('transcript'); setHighlight(target);
+    const t = setTimeout(() => document.getElementById(`seg-${target}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 150);
+    return () => clearTimeout(t);
+  }, [target, segments]);
+
+  const seekTo = (sec: number, segId: string) => { setHighlight(segId); seek(sec); };
+  const generate = async (notesLanguage: 'en' | 'original') => {
+    setBusy(true);
+    try { await api(`/conversations/${id}/notes/generate`, { method: 'POST', body: { notesLanguage } }); await Promise.all([refresh(), loadNotes()]); setError(null); }
+    catch (e) { fail(e); } finally { setBusy(false); }
+  };
+  const setTaskStatus = async (taskId: string, status: 'pending' | 'in_progress' | 'completed') => {
+    try {
+      await api(`/tasks/${taskId}`, { method: 'PATCH', body: { status } });
+      setNotes((n) => n && { ...n, tasks: n.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)) });
+    } catch (e) { fail(e); }
+  };
 
   const seek = (sec: number) => { const a = audioRef.current; if (a) { a.currentTime = sec; a.play().catch(() => undefined); } };
   // The signed audio link lasts 15 minutes: on an error, fetch a fresh one and continue from the same position.
@@ -65,11 +93,12 @@ export default function ConversationDetail() {
       const r = await api<{ segment: Partial<TranscriptSegment> }>(`/conversations/${id}/segments/${segId}`, { method: 'PATCH', body });
       setSegments((cur) => cur && cur.map((s) => (s.id === segId ? { ...s, ...r.segment } : s)));
       if (body.speakerId !== undefined) await Promise.all([loadConvo(), loadAnalytics()]);
+      loadNotes().catch(() => undefined);
       setEditing(null); setError(null);
     } catch (e) { fail(e); }
   };
   const speakerCall = async (path: string, method: string, body?: unknown) => {
-    try { await api(`/conversations/${id}/speakers${path}`, { method, body }); await Promise.all([loadConvo(), loadAnalytics()]); setError(null); } catch (e) { fail(e); }
+    try { await api(`/conversations/${id}/speakers${path}`, { method, body }); await Promise.all([loadConvo(), loadAnalytics(), loadNotes()]); setError(null); } catch (e) { fail(e); }
   };
   const post = async (path: string) => { try { await api(`/conversations/${id}/${path}`, { method: 'POST' }); await refresh(); } catch (e) { fail(e); } };
 
@@ -130,12 +159,13 @@ export default function ConversationDetail() {
           )}
 
           <div className="flex gap-2" role="tablist">
-            {(['transcript', 'analytics'] as const).map((t) => (
-              <Button key={t} role="tab" aria-selected={tab === t} variant={tab === t ? 'primary' : 'ghost'} onClick={() => setTab(t)}>{t === 'transcript' ? 'Transcript' : 'Speaker analytics'}</Button>
+            {(['notes', 'transcript', 'analytics'] as const).map((t) => (
+              <Button key={t} role="tab" aria-selected={tab === t} variant={tab === t ? 'primary' : 'ghost'} onClick={() => setTab(t)}>{t === 'notes' ? 'AI notes' : t === 'transcript' ? 'Transcript' : 'Speaker analytics'}</Button>
             ))}
           </div>
 
-          {tab === 'analytics' ? (analytics ? <SpeakerAnalytics data={analytics} onSeek={seek} /> : <p className="text-sm text-muted" aria-busy="true">Loading…</p>) : (
+          {tab === 'notes' ? (notes ? <NotesView data={notes} segments={segments} speakers={speakers} busy={busy} onSeek={seekTo} onGenerate={generate} onTaskStatus={setTaskStatus} /> : <p className="text-sm text-muted" aria-busy="true">Loading…</p>)
+            : tab === 'analytics' ? (analytics ? <SpeakerAnalytics data={analytics} onSeek={seek} /> : <p className="text-sm text-muted" aria-busy="true">Loading…</p>) : (
             <div className="space-y-6">
               {speakers.length > 0 && (
                 <section aria-labelledby="speakers" className="space-y-2">
@@ -164,7 +194,7 @@ export default function ConversationDetail() {
                 ) : (
                   <ol className="divide-y divide-line rounded-lg border border-line bg-surface">
                     {segments.map((s, i) => (
-                      <li key={s.id} className={`flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5 ${i === activeIdx ? 'bg-bg' : ''}`} aria-current={i === activeIdx || undefined}>
+                      <li key={s.id} id={`seg-${s.id}`} className={`flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-2.5 ${s.id === highlight ? 'bg-accent/15' : i === activeIdx ? 'bg-bg' : ''}`} aria-current={i === activeIdx || undefined}>
                         <button className="w-12 pt-0.5 text-left text-xs tabular-nums text-accent" onClick={() => seek(s.startSec)} aria-label={`Play from ${formatClock(s.startSec)}`}>{formatClock(s.startSec)}</button>
                         {speakers.length > 0 && (
                           <select aria-label="Speaker" value={s.speakerId ?? ''} style={{ borderLeft: `3px solid ${colorOf(s.speakerId)}` }}

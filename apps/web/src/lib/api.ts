@@ -44,7 +44,24 @@ export interface TranscriptSegment {
   text: string; originalText?: string; edited: boolean; confidence?: number;
 }
 export interface JobInfo { status: string; attempts: number; maxAttempts: number; progress: number; stage?: string; error?: string }
-export interface StatusResponse { status: string; job: JobInfo | null }
+export interface StatusResponse { status: string; job: JobInfo | null; notes?: { status: NotesStatus; error?: string } }
+export type NotesStatus = 'none' | 'queued' | 'processing' | 'ready' | 'failed';
+export interface Claim { text: string; speaker?: string; evidence: string[] }
+export interface TaskItem {
+  id: string; conversationId: string; conversationTitle?: string; title: string; description?: string; assignee?: string;
+  priority: 'low' | 'medium' | 'high'; dueDate?: string; dueText?: string; status: 'pending' | 'in_progress' | 'completed';
+  evidenceQuote?: string; evidence: string[];
+}
+export interface DecisionItem {
+  id: string; conversationId: string; conversationTitle?: string; text: string; context?: string; proposedBy?: string;
+  state: 'agreed' | 'tentative'; evidenceQuote?: string; evidence: string[];
+}
+export interface NotesResponse {
+  notesStatus: NotesStatus; notesError?: string; notesStale: boolean;
+  note: { summary: Claim; topics: Claim[]; takeaways: Claim[]; questions: Claim[]; followUps: Claim[]; quotes: Claim[];
+    generatedAt: string; model?: string; notesLanguage?: string; droppedItems: number } | null;
+  tasks: TaskItem[]; decisions: DecisionItem[];
+}
 export interface AnalyticsSpeaker { speakerId: string; label: string; customName?: string; speakingSec: number; percentage: number; segmentCount: number; turnCount: number }
 export interface Analytics {
   durationSec: number; speakers: AnalyticsSpeaker[]; totalSpeechSec: number; unassignedSec: number; silenceSec: number;
