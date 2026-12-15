@@ -9,7 +9,10 @@ const taskSchema = new Schema(
     description: { type: String, maxlength: 2000 },
     assignee: { type: String }, // null/undefined = unassigned; never guessed
     priority: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' },
-    dueDate: { type: Date }, // only when explicitly stated in the conversation
+    dueDate: { type: Date }, // only when a deadline was explicitly stated in the conversation
+    dueText: { type: String }, // the stated deadline wording, shown when no exact date could be derived
+    evidenceQuote: { type: String }, // short excerpt, verified against the cited transcript lines
+    userEdited: { type: Boolean, default: false }, // edited tasks survive notes regeneration
     status: { type: String, enum: ['pending', 'in_progress', 'completed'], default: 'pending' },
     createdBy: { type: String, enum: ['ai', 'user'], default: 'ai' },
     evidenceSegmentIds: evidenceField,

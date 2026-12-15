@@ -13,6 +13,9 @@ import { deleteConversation, markNotesStale } from '../services/deletion';
 import { computeSpeakerAnalytics } from '../services/analytics';
 import { Job } from '../models/Job';
 import { Segment } from '../models/Segment';
+import { Note } from '../models/Note';
+import { Task } from '../models/Task';
+import { Decision } from '../models/Decision';
 import { storage } from '../storage/local';
 import { config } from '../config';
 import { ALLOWED_EXTENSIONS, LANGUAGES, sniffAudio } from '../utils/audio';
@@ -36,7 +39,7 @@ const listSchema = z.object({
 const view = (c: any) => ({
   id: String(c._id), title: c.title, category: c.category, description: c.description, date: c.date,
   languages: c.languages, durationSec: c.durationSec, status: c.status, speakers: c.speakers,
-  notesStale: c.notesStale, diarizationStatus: c.diarizationStatus, diarizationError: c.diarizationError, createdAt: c.createdAt, // audioKey is intentionally never returned
+  notesStale: c.notesStale, notesStatus: c.notesStatus ?? 'none', diarizationStatus: c.diarizationStatus, diarizationError: c.diarizationError, createdAt: c.createdAt, // audioKey is intentionally never returned
 });
 
 function oid(id: string) {
@@ -136,6 +139,7 @@ conversationsRouter.get('/:id/status', loadOwned, asyncHandler(async (req, res) 
   const job = await Job.findOne({ conversationId: convo._id, userId: req.userId, type: 'transcribe' }).sort({ createdAt: -1 });
   res.json({
     status: convo.status,
+    notes: { status: convo.notesStatus ?? 'none', error: convo.notesError },
     job: job && { status: job.status, attempts: job.attempts, maxAttempts: job.maxAttempts, progress: job.progress, stage: job.stage, error: job.error },
   });
 }));
@@ -150,7 +154,8 @@ conversationsRouter.post('/:id/retry', loadOwned, asyncHandler(async (req, res) 
 }));
 
 conversationsRouter.get('/:id/segments', loadOwned, asyncHandler(async (req, res) => {
-  const rows = await Segment.find({ conversationId: res.locals.convo._id, userId: req.userId }).sort({ idx: 1 });
+  const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').filter(isValidObjectId).slice(0, 50) : null;
+  const rows = await Segment.find({ conversationId: res.locals.convo._id, userId: req.userId, ...(ids ? { _id: { $in: ids } } : {}) }).sort({ idx: 1 });
   res.json({
     items: rows.map((s) => ({
       id: String(s._id), idx: s.idx, startSec: s.startSec, endSec: s.endSec, speakerId: s.speakerId,
@@ -240,4 +245,50 @@ conversationsRouter.post('/:id/reprocess', loadOwned, asyncHandler(async (req, r
   await enqueue(req.userId!, String(convo._id), (last?.params as any)?.language ?? 'auto', (last?.params as any)?.expectedSpeakers);
   await Conversation.updateOne({ _id: convo._id, userId: req.userId }, { $set: { status: 'queued', diarizationStatus: 'pending' }, $unset: { diarizationError: '' } });
   res.status(202).json({ status: 'queued' });
+}));
+
+// ---- AI notes (phase 4) ----
+const ids = (a: any[] | undefined) => (a ?? []).map(String);
+const claim = (c: any) => ({ text: c.text, speaker: c.speaker, evidence: ids(c.evidenceSegmentIds) });
+
+export const taskView = (t: any) => ({
+  id: String(t._id), conversationId: String(t.conversationId), title: t.title, description: t.description, assignee: t.assignee,
+  priority: t.priority, dueDate: t.dueDate, dueText: t.dueText, status: t.status, evidenceQuote: t.evidenceQuote,
+  evidence: ids(t.evidenceSegmentIds), createdBy: t.createdBy,
+});
+export const decisionView = (d: any) => ({
+  id: String(d._id), conversationId: String(d.conversationId), text: d.text, context: d.context, proposedBy: d.proposedBy,
+  state: d.state, evidenceQuote: d.evidenceQuote, evidence: ids(d.evidenceSegmentIds),
+});
+
+conversationsRouter.get('/:id/notes', loadOwned, asyncHandler(async (req, res) => {
+  const convo = res.locals.convo;
+  const where = { conversationId: convo._id, userId: req.userId };
+  const [note, tasks, decisions] = await Promise.all([Note.findOne(where), Task.find(where).sort({ createdAt: 1 }), Decision.find(where).sort({ createdAt: 1 })]);
+  res.json({
+    notesStatus: convo.notesStatus ?? 'none', notesError: convo.notesError, notesStale: Boolean(convo.notesStale),
+    note: note && {
+      summary: { text: note.summary, evidence: ids(note.summaryEvidenceSegmentIds) },
+      topics: note.topics.map(claim), takeaways: note.takeaways.map(claim), questions: note.questions.map(claim),
+      followUps: note.followUps.map(claim), quotes: note.quotes.map(claim),
+      generatedAt: note.generatedAt, model: note.model, notesLanguage: note.notesLanguage, droppedItems: note.droppedItems ?? 0,
+    },
+    tasks: tasks.map(taskView), decisions: decisions.map(decisionView),
+  });
+}));
+
+// Queues note generation. This is an explicit user action because transcript text is sent to the Gemini API.
+conversationsRouter.post('/:id/notes/generate', loadOwned, asyncHandler(async (req, res) => {
+  const { notesLanguage } = z.object({ notesLanguage: z.enum(['en', 'original']).default('en') }).parse(req.body ?? {});
+  const convo = res.locals.convo;
+  if (convo.status !== 'ready') throw new ApiError(409, 'The transcript must finish first', 'not_ready');
+  if (['queued', 'processing'].includes(convo.notesStatus)) throw new ApiError(409, 'Notes are already being generated', 'already_processing');
+  try {
+    await Job.create({ userId: req.userId, conversationId: convo._id, type: 'generate_notes', params: { notesLanguage } });
+  } catch (e: any) {
+    if (e?.code === 11000) throw new ApiError(409, 'Notes are already being generated', 'already_processing');
+    throw e;
+  }
+  await Conversation.updateOne({ _id: convo._id, userId: req.userId }, { $set: { notesStatus: 'queued' }, $unset: { notesError: '' } });
+  res.status(202).json({ notesStatus: 'queued' });
 }));

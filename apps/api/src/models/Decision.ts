@@ -8,6 +8,8 @@ const decisionSchema = new Schema(
     text: { type: String, required: true, maxlength: 1000 },
     context: { type: String, maxlength: 2000 },
     proposedBy: { type: String },
+    evidenceQuote: { type: String },
+    createdBy: { type: String, enum: ['ai', 'user'], default: 'ai' },
     state: { type: String, enum: ['agreed', 'tentative'], required: true },
     evidenceSegmentIds: evidenceField,
   },
