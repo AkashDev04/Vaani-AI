@@ -51,6 +51,12 @@ check('signed audio link issued', r.status === 200); const audioUrl = base + r.b
 let a = await fetch(audioUrl, { headers: { Range: 'bytes=0-99' } });
 check('audio streams with Range (206)', a.status === 206 && (await a.arrayBuffer()).byteLength === 100);
 check('bad audio token rejected', (await fetch(base + '/api/audio/not-a-token')).status === 401);
+// phase 4: notes endpoints (generation itself needs a worker + GEMINI_API_KEY, so it is only exercised by hand)
+r = await call('GET', `/conversations/${id}/notes`);
+check('notes endpoint responds before generation', r.status === 200 && r.body.notesStatus === 'none' && r.body.note === null);
+r = await call('POST', `/conversations/${id}/notes/generate`, { notesLanguage: 'en' });
+check('notes cannot be generated before the transcript is ready', r.status === 409 || r.status === 202);
+check('tasks and decisions lists respond', (await call('GET', '/tasks')).status === 200 && (await call('GET', '/decisions')).status === 200);
 r = await call('DELETE', `/conversations/${id}`);
 check('delete conversation', r.status === 204);
 r = await call('GET', `/conversations/${id}`);
