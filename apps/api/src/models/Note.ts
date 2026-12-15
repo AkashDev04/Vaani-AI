@@ -3,6 +3,8 @@ import { evidenceField } from './evidence';
 
 const claim = new Schema({ text: { type: String, required: true }, evidenceSegmentIds: evidenceField }, { _id: false });
 
+const quote = new Schema({ text: { type: String, required: true }, speaker: { type: String }, evidenceSegmentIds: evidenceField }, { _id: false });
+
 const noteSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
@@ -13,7 +15,10 @@ const noteSchema = new Schema(
     takeaways: [claim],
     questions: [claim],
     followUps: [claim],
-    quotes: [claim],
+    quotes: [quote],
+    model: { type: String },
+    notesLanguage: { type: String },
+    droppedItems: { type: Number, default: 0 }, // AI items removed because they failed grounding checks
     generatedAt: { type: Date, default: Date.now },
   },
   { timestamps: true },

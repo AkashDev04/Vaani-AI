@@ -1,0 +1,2 @@
+# Notes generation (phase 4). Needs GEMINI_API_KEY in .env.
+google-genai>=1.0

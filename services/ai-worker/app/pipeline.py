@@ -43,6 +43,8 @@ def process(db, job, transcriber: Transcriber, storage_root: Path, max_duration_
 
     seg_scope = {"conversationId": job["conversationId"], "userId": job["userId"]}
     db.segments.delete_many(seg_scope)  # idempotent: a retry replaces earlier output
+    for derived in (db.notes, db.tasks, db.decisions):  # AI output cites the old segments, so it is now invalid
+        derived.delete_many(seg_scope)
     if segments:
         db.segments.insert_many([
             {**seg_scope, "idx": i, "startSec": s.start, "endSec": s.end, "text": s.text, "language": s.language,
@@ -50,9 +52,9 @@ def process(db, job, transcriber: Transcriber, storage_root: Path, max_duration_
             for i, s in enumerate(segments)
         ])
     update = {"status": "ready", "durationSec": round(result.duration, 2), "languages": [result.language],
-              "speakers": speaker_roster(segments), "diarizationStatus": diar_status, "notesStale": False}
+              "speakers": speaker_roster(segments), "diarizationStatus": diar_status, "notesStale": False,
+              "notesStatus": "none"}
     ops: dict = {"$set": update | ({"diarizationError": diar_error} if diar_error else {})}
-    if not diar_error:
-        ops["$unset"] = {"diarizationError": ""}
+    ops["$unset"] = {"notesGeneratedAt": "", "notesError": "", **({} if diar_error else {"diarizationError": ""})}
     db.conversations.update_one(where, ops)
     mark_succeeded(db, job)

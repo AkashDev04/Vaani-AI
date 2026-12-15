@@ -1,25 +1,25 @@
 # Project status
 
-**Current: Phase 3 complete (speakers, corrections, playback, analytics).** Next: Phase 4 (AI notes).
+**Current: Phase 4 complete (AI conversation intelligence).** Next: Phase 5.
 
 ## Done
-- Phase 1: auth, conversation CRUD, dashboard, models with evidence rules, permanent deletion, Docker, CI.
-- Phase 2: browser recording and upload, validation, job queue, Faster-Whisper worker, transcript view, ASR benchmark script.
-- Phase 3:
-  - Worker: pyannote diarization after transcription; segments are split where the speaker changes (using word timestamps); speaker roster and times saved. Diarization failure or missing HF token never loses the transcript (`diarizationStatus`: done / skipped / failed, with reason).
-  - API: rename speakers, add speaker, reassign a segment's speaker, edit segment text (original preserved, restore supported), `GET /analytics`, signed expiring audio links with HTTP Range streaming, `POST /reprocess` (only before corrections), optional expected speaker count.
-  - Web: audio player with click-a-line-to-play and live highlight, speaker colours, rename/reassign/edit UI, speaker analytics tab (duration, percentage, segments, turns, silence, speaker changes, timeline chart, comparison bars), Analytics overview page.
-  - Edits flag AI notes as stale (`notesStale`) once notes exist; the regenerate button arrives with phase 4.
+- Phases 1-3: auth, dashboard, recording/upload, Faster-Whisper worker + benchmark, pyannote speakers, corrections, playback, speaker analytics, permanent deletion.
+- Phase 4:
+  - Worker `generate_notes` job: Gemini produces summary, topics, takeaways, decisions (agreed/tentative), tasks (owner/deadline only if stated), unresolved questions, follow-ups, important quotes. Uses corrected text and speaker names. Long transcripts are split into parts and the part summaries combined.
+  - Grounding checks before anything is saved (see README): evidence line numbers must exist, decisions/tasks/quotes need an exact-quote match in the cited lines, owners and deadlines must appear in the cited lines, uncertain decision state becomes tentative, an unlinkable summary is an error. Dropped-item count is stored and shown.
+  - Notes failures never fail the conversation; rate-limit/API errors retry with a growing delay; a missing key gives a clear message.
+  - Regeneration replaces untouched AI items but keeps tasks you edited or completed (no duplicates). A new transcript run clears notes that cited the old lines.
+  - API: generate (explicit, user-triggered), `GET /notes`, `GET/PATCH /tasks`, `GET /decisions`.
+  - Web: AI notes tab (evidence chips that play the audio and expand the exact lines, stale banner, language choice), live Tasks and Decisions pages with "see where it was said" links that jump to and highlight the transcript line; dashboard decisions/tasks counts now fill with real data.
 
 ## Verified in the build environment
-API typecheck + 51 tests, web typecheck + build, 21 worker tests (queue, pipeline, speaker splitting/assignment against fakes), worker code compiles.
+API typecheck + 61 tests, web typecheck + build, 39 worker tests (grounding rules, persistence, retries, chunking, regeneration against a fake LLM).
 
 ## NOT verified (needs your machine)
-pyannote itself (HF models cannot be downloaded here), GPU memory with Whisper + pyannote together, real diarization accuracy on Marathi/Hindi/Kannada, word-timestamp quality for Indic languages, live MongoDB, `npm run smoke`, browser audio playback and the UI visuals, Docker.
+The real Gemini call (no key or network here; SDK usage follows google-genai's `generate_content` with JSON output but is untested), the actual quality and drop-rate of notes on Marathi/Hindi/Kannada/code-mixed transcripts, free-tier limits for your key, live MongoDB, browser UI, `npm run smoke`.
 
 ## Known limitations
-- Speaking time comes from segment time spans with corrections applied (not raw pyannote turns), so it updates when you reassign a speaker. Overlapping speech is not modelled.
-- Speaker splitting depends on Whisper word timestamps; if they are poor for a language, speaker boundaries inside a long segment will be rough. Corrections are the fix.
-- Speaker ids are per conversation: no cross-conversation voice identity.
-- Audio links are same-origin only for now (cross-origin hosting is handled in phase 6).
-- Phase 2 limits still apply (provisional Whisper model, per-file language detection, no resumable upload).
+- Grounding checks catch invented quotes, owners, dates and evidence ids; they cannot prove a takeaway or summary is faithful. If the model translates a quote instead of copying it, a valid item can be dropped (see the dropped count; try "original language" notes).
+- Relative deadlines ("tomorrow") are converted to a date by the model relative to the conversation date; the stated wording is always shown beside it.
+- Notes generation needs the worker running on a machine that has the Gemini key (a deliberate privacy choice; revisited in phase 6 deployment).
+- Task editing is limited to completing/reopening in the UI (the API also accepts title, owner, priority, due date); full task management is phase 5.

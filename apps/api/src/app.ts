@@ -12,6 +12,7 @@ import { analyticsRouter } from './routes/analytics';
 import { audioRouter } from './routes/audio';
 import { authRouter } from './routes/auth';
 import { conversationsRouter } from './routes/conversations';
+import { decisionsRouter, tasksRouter } from './routes/intel';
 
 export function createApp() {
   const app = express();
@@ -34,6 +35,8 @@ export function createApp() {
   app.use('/api/audio', audioRouter);
   app.use('/api/conversations', requireAuth, conversationsRouter);
   app.use('/api/analytics', requireAuth, analyticsRouter);
+  app.use('/api/tasks', requireAuth, tasksRouter);
+  app.use('/api/decisions', requireAuth, decisionsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

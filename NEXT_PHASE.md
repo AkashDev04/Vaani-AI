@@ -1,8 +1,10 @@
-# Phase 4: AI conversation intelligence
-1. Gemini client (key from `GEMINI_API_KEY`, server-side only; only transcript text leaves the machine, never audio). Free quota must be re-checked before building.
-2. Prompt + JSON-schema output: summary, topics, takeaways, decisions (agreed vs tentative), tasks (owner/due only when stated), pending items, follow-ups, unresolved questions, important quotes.
-3. Grounding: the model cites segment ids; the server rejects any item without valid ids and checks quoted text against the segment. Unverifiable items are dropped or flagged, never saved (the evidence validators already enforce this at the database level).
-4. Chunking for long transcripts, then merge; use corrected text and speaker names.
-5. Regenerate notes (button + `notesStale` banner); keep manual task/decision edits across regeneration.
-6. Decisions and tasks pages start filling with real data; dashboard decisions panel goes live.
-Needs from you: Gemini API key; a couple of real transcripts (or recordings) to test grounding quality.
+# Phase 5: advanced features and product experience
+Evaluate and build only what earns its place:
+1. Task management UI: edit title/owner/priority/due date, add manual tasks, delete, filters (status, conversation, overdue).
+2. Pending-work view across conversations: open tasks, overdue, promised follow-ups, unresolved questions, tentative decisions awaiting confirmation.
+3. Search: transcript text (Mongo text index already on segments), titles, decisions, tasks; filters by date, language, category, speaker.
+4. Dashboard filters (date, category, speaker, status) and cross-conversation insights (commitment ledger).
+5. Export: Markdown (and PDF if cheap) of transcript + notes with evidence timestamps; follow-up message draft (user-triggered, same privacy rule as notes).
+6. Reminders: in-app due/overdue indicators first; email/push only if free and simple.
+7. Optional, only if time: near-live transcription, semantic search.
+Needs from you: feedback from real use of phases 3-4 (what broke, which features you actually used) to decide what to cut.

@@ -9,6 +9,8 @@ import AnalyticsOverview from './pages/AnalyticsOverview';
 import ConversationDetail from './pages/ConversationDetail';
 import NewRecording from './pages/NewRecording';
 import { Planned } from './pages/Static';
+import Decisions from './pages/Decisions';
+import Tasks from './pages/Tasks';
 
 function Protected() {
   const { user, loading } = useAuth();
@@ -26,8 +28,8 @@ export default function App() {
         <Route path="new" element={<NewRecording />} />
         <Route path="conversations" element={<Conversations />} />
         <Route path="conversations/:id" element={<ConversationDetail />} />
-        <Route path="tasks" element={<Planned title="Tasks" phase={5}>Edit, assign and complete tasks, and see pending work across every conversation.</Planned>} />
-        <Route path="decisions" element={<Planned title="Decisions" phase={4}>Every decision links to the exact transcript lines that support it.</Planned>} />
+        <Route path="tasks" element={<Tasks />} />
+        <Route path="decisions" element={<Decisions />} />
         <Route path="analytics" element={<AnalyticsOverview />} />
         <Route path="search" element={<Planned title="Search" phase={5}>Search transcripts, decisions and tasks across all conversations.</Planned>} />
         <Route path="settings" element={<Settings />} />

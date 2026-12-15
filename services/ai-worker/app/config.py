@@ -20,6 +20,9 @@ class Settings:
     whisper_compute_type: str = os.getenv("WHISPER_COMPUTE_TYPE", "auto")
     whisper_multilingual: bool = os.getenv("WHISPER_MULTILINGUAL", "0") == "1"
     diarization_device: str = os.getenv("DIARIZATION_DEVICE", "auto")  # auto | cuda | cpu
+    # Model names and free-tier availability change: check https://aistudio.google.com/rate-limit for your key.
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    notes_max_chars: int = int(os.getenv("NOTES_MAX_CHARS", "250000"))
     max_duration_min: int = int(os.getenv("MAX_DURATION_MIN", "180"))
     poll_seconds: float = float(os.getenv("POLL_SECONDS", "3"))
     stale_lock_minutes: int = int(os.getenv("STALE_LOCK_MINUTES", "15"))
