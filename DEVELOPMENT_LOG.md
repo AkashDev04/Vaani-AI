@@ -22,3 +22,12 @@
 - Audio playback: signed 15-minute link in the URL (HMAC secret derived from the access secret, so tokens are not interchangeable), Range support, token redacted from logs, link dies with the conversation (tested). The UI refreshes an expired link and resumes at the same position.
 - `markNotesStale` now only flags conversations that already have notes.
 - Test-caught mistakes: fake transcript words did not cover the text (so split text was shortened); one wrong assertion. Real splitting always joins the words Whisper produced.
+
+## Phase 4 (AI notes)
+- LLM work runs in the worker (job type `generate_notes`), not the API: the key and the transcript text stay on the user's machine until the explicit Gemini call, long calls do not hit hosting timeouts, and the existing queue gives retries for free.
+- Generation is never automatic; the user clicks it and is told what leaves the machine.
+- Evidence uses segment line numbers in the prompt, mapped to segment ObjectIds on save, so the database validators from phase 1 (non-empty evidence) stay the last line of defence.
+- Quotes are verified by whole-word token overlap (0.8 for decisions/tasks, 0.9 for quotes) so minor transcription differences pass but invented text does not.
+- Retry delay (20 s x attempt) only for notes jobs; transcription retries stay immediate. `mark_failed` is now job-type aware so a notes failure cannot mark a good transcript as failed.
+- Bugs caught by tests: whole-word matching (short quote "ok" was wrongly supported by "okay"); chunk evidence must stay inside its chunk (a test had it wrong, the code was right).
+- Searched Google's docs: current model names have moved on and free-tier limits are only visible per key in AI Studio, so `GEMINI_MODEL` is configurable and the default is unverified.

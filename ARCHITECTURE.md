@@ -24,3 +24,9 @@ React (Vite) --/api--> Express API --> MongoDB (users, conversations, segments, 
 - Worker pipeline: transcribe (with word timestamps when diarizing) -> pyannote on in-memory 16 kHz audio (PyAV decode, so mp3/m4a/webm work) -> `split_by_speaker` -> segments + `speaker_roster` -> conversation (`diarizationStatus`). OOM on GPU falls back to CPU for diarization.
 - Playback: `POST /conversations/:id/audio-url` -> `/api/audio/:token` (no auth header needed by <audio>; token bound to user + conversation, 15 min).
 - Corrections: segment PATCH stores `editedText` (original kept) and/or `speakerId`; speaker PATCH sets `customName`; both call `markNotesStale`.
+
+## Phase 4 additions
+- `POST /conversations/:id/notes/generate` -> job `generate_notes` (unique active job per conversation+type) -> worker `notes.generate_notes`: build numbered transcript lines (corrected text, speaker names) -> chunk -> Gemini JSON -> `clean()` grounding checks -> `save()` (Note upsert, decisions replaced, AI tasks replaced except user-edited/progressed ones) -> `notesStatus: ready`.
+- State on the conversation: `notesStatus` (none/queued/processing/ready/failed), `notesError`, `notesStale` (set by corrections when notes exist), `notesGeneratedAt`.
+- Evidence links: items store segment ObjectIds; the UI resolves them against the loaded transcript; Tasks/Decisions pages deep-link with `?segment=<id>`.
+- Derived-data rule: any new transcript for a conversation deletes its notes, tasks and decisions (they cite replaced segments).

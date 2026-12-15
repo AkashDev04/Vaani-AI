@@ -2,7 +2,7 @@
 
 Multilingual (Marathi, Hindi, Kannada, English) conversation intelligence: speaker-wise transcripts, notes, decisions and tasks, each linked to transcript evidence.
 
-**Status: Phase 3 of 6 (speakers, corrections, playback, analytics).** See `PROJECT_STATUS.md`.
+**Status: Phase 4 of 6 (AI notes, decisions and tasks with transcript evidence).** See `PROJECT_STATUS.md`.
 
 ## Requirements
 Node 22+, Python 3.11+, and MongoDB (Docker, or a free MongoDB Atlas M0 URI).
@@ -20,10 +20,10 @@ Open http://localhost:5173, create an account, explore the dashboard.
 ## Verify
 ```
 npm run typecheck
-npm test                          # 51 API tests (no database needed)
+npm test                          # 61 API tests (no database needed)
 npm run build
 npm run smoke                     # end-to-end check; needs the API + MongoDB running
-cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest   # 21 worker tests
+cd services/ai-worker && python -m venv .venv && .venv\Scripts\activate && pip install -r requirements-dev.txt && pytest   # 39 worker tests
 ```
 Everything in Docker instead: `docker compose up --build` (add `--profile ai` for the Python service).
 
@@ -48,6 +48,13 @@ pip install -r requirements-diarization.txt
 ```
 4. Restart `python -m app.worker`. The log says "speaker detection on" or why it is off. Without `HF_TOKEN` transcripts still work, just without speaker labels (the UI offers "Run again" after you add it).
 If the 4 GB GPU runs out of memory with Whisper loaded, set `DIARIZATION_DEVICE=cpu` (slower, safer). Running torch and CTranslate2 together on Windows can hit CUDA library clashes; this is not verified here.
+
+### AI notes (phase 4)
+1. Create a key in Google AI Studio and put it in `.env` as `GEMINI_API_KEY`. Open the AI Studio rate-limit page to see which models your key can use and the limits; set `GEMINI_MODEL` accordingly (the default is a placeholder that may be retired).
+2. In the worker venv: `pip install -r requirements-llm.txt`, then restart `python -m app.worker` (its log says "AI notes on").
+3. Open a transcribed conversation, "AI notes" tab, "Generate notes". It is an explicit action because **transcript text is sent to Google's Gemini API** (audio never is). Read Google's terms on how free-tier prompts may be used before sending anything sensitive.
+
+How grounding works: the model must cite transcript line numbers for every item, plus an exact quote for each decision, task and important statement. The worker drops anything that cites lines that do not exist, quotes that are not (nearly) in the cited lines, and deadlines or owners that are not in them. Suggestions are never silently upgraded to decisions. The notes page says how many items were dropped. Evidence shows what an item is based on; it is not proof the model read it correctly, so open the lines.
 
 ### Choose the Whisper model first (do this before relying on results)
 Put 5-10 short clips (Marathi, Hindi, Kannada, English, mixed) in `benchmark_clips/`; add `clip.txt` with the true text next to a clip for WER.
